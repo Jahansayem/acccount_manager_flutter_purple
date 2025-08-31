@@ -1,0 +1,85 @@
+# Cursor Rules: Account Manager Project Intelligence
+
+## Project Overview
+Account Manager is a Flutter business application for managing subscription-based services, customer tracking, and financial reporting. Built with clean architecture and Riverpod state management.
+
+## Critical Implementation Paths
+
+### 1. Entity-First Development
+- All business logic starts with domain entities
+- Hive type adapters auto-generated from entity annotations
+- Entity changes require build_runner execution
+- Type IDs are pre-assigned (3-7 range) - don't modify
+
+### 2. Code Generation Dependencies
+- **Always run after entity changes**: `flutter packages pub run build_runner build`
+- **Generated files to verify**: `.g.dart` files for Hive adapters, Riverpod providers
+- **Clean generation**: Use `--delete-conflicting-outputs` flag when conflicts arise
+
+### 3. Environment Configuration Pattern
+- External service keys loaded via `String.fromEnvironment()`
+- Required variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `ONESIGNAL_APP_ID`
+- For development builds, consider mock/default values
+
+## Technical Patterns
+
+### State Management (Riverpod)
+- Repository pattern with provider injection
+- Async providers for data operations
+- Provider code generation enabled with annotations
+
+### Data Architecture
+- **Local-first**: Hive for offline capability
+- **Cloud sync**: Supabase for backup and multi-device sync
+- **Hybrid approach**: Local operations with background sync
+
+### Navigation (GoRouter)
+- Declarative routing with type-safe navigation
+- State passing via `extra` parameter
+- Route guards for authentication
+
+## Known Project Characteristics
+
+### Dependency Management
+- Uses `any` versions for flexibility during development
+- Core dependencies: flutter_riverpod, supabase_flutter, hive, go_router
+- Code generation stack: build_runner, riverpod_generator, hive_generator
+
+### Build Process
+1. `flutter pub get` - fetch dependencies
+2. `flutter packages pub run build_runner build` - generate code
+3. `flutter build apk --debug` - build debug APK
+
+### File Structure Intelligence
+- **Domain entities**: `/lib/domain/entities/` - business logic core
+- **Generated code**: `.g.dart` files alongside entities
+- **Services**: `/lib/core/services/` - external service integrations
+- **Pages**: `/lib/presentation/pages/` - UI screens organized by feature
+
+## Development Workflow Preferences
+
+### When Making Changes
+1. **Entity modifications**: Always regenerate code after changes
+2. **New features**: Start with domain entity, work outward to UI
+3. **Error resolution**: Check generated files first, then dependencies
+
+### Build Strategy
+- Start with debug builds to identify issues quickly
+- Address environment variables early in development
+- Verify code generation before major builds
+
+## Project Evolution Notes
+- Architecture is mature and well-structured
+- Focus on configuration and build process rather than structural changes
+- Memory bank system implemented for session continuity
+- Clean separation of concerns enables focused development
+
+## Common Pitfalls to Avoid
+- Don't modify generated `.g.dart` files directly
+- Don't change Hive type IDs once assigned
+- Always run code generation after entity changes
+- Verify environment variables before building for external services
+
+
+
+

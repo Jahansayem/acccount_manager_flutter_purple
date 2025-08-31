@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(npx:*)",
+      "Bash(claude mcp add:*)",
+      "Bash(flutter analyze:*)",
+      "Bash(flutter packages pub run:*)",
+      "Bash(flutter pub:*)",
+      "Bash(.build_with_env.bat)",
+      "Bash(flutter build:*)",
+      "Bash(dart run:*)",
+      "Bash(flutter test:*)",
+      "Bash(build_with_env.bat)",
+      "Bash(flutter run:*)",
+      "Bash(git clone:*)",
+      "Bash(git pull:*)",
+      "Bash(npm install)",
+      "Bash(npm run build:*)",
+      "Bash(npm test)",
+      "WebFetch(domain:docs.heysol.ai)",
+      "Read(C:\\Users\\jahan/**)",
+      "Read(C:\\Users\\jahan/**)",
+      "Read(C:\\Users\\jahan/**)",
+      "Read(C:\\Users\\jahan/**)",
+      "Read(C:\\Users\\jahan/**)",
+      "Bash(claude mcp:*)",
+      "WebFetch(domain:github.com)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

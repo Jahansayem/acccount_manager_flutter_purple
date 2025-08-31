@@ -1,0 +1,78 @@
+name: account_manager
+description: "A comprehensive Flutter-based mobile application for business account management, customer tracking, financial reporting, and business analytics."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.1.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: any
+  riverpod_annotation: any
+
+  # Backend & Authentication
+  supabase_flutter: any
+
+  # Local Storage
+  hive: any
+  hive_flutter: any
+
+  # Notifications
+  onesignal_flutter: any
+
+  # UI & Navigation
+  go_router: any
+  flutter_native_splash: any
+
+  # Charts & Analytics
+  fl_chart: any
+  syncfusion_flutter_charts: any
+
+  # Utils
+  intl: any
+  uuid: any
+  path_provider: any
+  shared_preferences: any
+  json_annotation: any
+  logging: any
+
+  # Icons
+  cupertino_icons: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # Code Generation
+  build_runner: any
+  riverpod_generator: ^2.4.0
+  hive_generator: any
+  json_serializable: any
+  analyzer: any
+
+  # Testing
+  mockito: ^5.0.0
+
+  # Code Quality
+  flutter_lints: any
+  very_good_analysis: any
+
+flutter:
+  uses-material-design: true
+
+  # assets:
+  #   - images/a_dot_burr.jpeg
+  #   - images/a_dot_ham.jpeg
+
+  # fonts:
+  #   - family: Schyler
+  #     fonts:
+  #       - asset: fonts/Schyler-Regular.ttf
+  #       - asset: fonts/Schyler-Italic.ttf
+  #         style: italic
+
