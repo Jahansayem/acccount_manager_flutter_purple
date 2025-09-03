@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:account_manager/presentation/providers/auth_provider.dart';
+import 'package:account_manager/presentation/providers/platform_provider.dart';
+import 'package:account_manager/core/services/duration_service.dart';
+import 'package:account_manager/domain/entities/platform_entity.dart';
+import 'package:account_manager/core/constants/enums.dart';
 
 /// Settings page for app configuration and user preferences
 class SettingsPage extends ConsumerStatefulWidget {
@@ -11,13 +15,6 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  // Persistent platform storage
-  static List<Map<String, String>> _persistentPlatforms = [
-    {'name': 'Netflix', 'icon': '🎬', 'id': '1'},
-    {'name': 'Spotify', 'icon': '🎵', 'id': '2'},
-    {'name': 'Disney+', 'icon': '🏰', 'id': '3'},
-    {'name': 'YouTube Premium', 'icon': '📺', 'id': '4'},
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -173,44 +170,74 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   // Dialog Methods
-  void _showDurationOptions(BuildContext context) {
-    String selectedDuration = '30'; // Default selected
+  void _showDurationOptions(BuildContext context) async {
+    final currentDurations = await DurationService.getDurations();
+    List<int> tempDurations = List.from(currentDurations);
+    
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: const Text('Duration Options'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Select available subscription durations:'),
-              const SizedBox(height: 16),
-              CheckboxListTile(
-                title: const Text('15 days'),
-                value: true,
-                onChanged: null, // Always enabled
-              ),
-              CheckboxListTile(
-                title: const Text('30 days'),
-                value: true,
-                onChanged: null, // Always enabled
-              ),
-              CheckboxListTile(
-                title: const Text('90 days'),
-                value: true,
-                onChanged: null, // Always enabled
-              ),
-              CheckboxListTile(
-                title: const Text('180 days'),
-                value: false,
-                onChanged: (value) => setState(() {}),
-              ),
-              CheckboxListTile(
-                title: const Text('365 days'),
-                value: false,
-                onChanged: (value) => setState(() {}),
-              ),
-            ],
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 400,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Manage subscription durations')),
+                    IconButton(
+                      onPressed: () => _showAddDurationDialog(context, tempDurations, setState),
+                      icon: const Icon(Icons.add),
+                      tooltip: 'Add Duration',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.green.withOpacity(0.1),
+                        foregroundColor: Colors.green,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: tempDurations.isEmpty
+                      ? const Center(
+                          child: Text('No durations available'),
+                        )
+                      : ListView.builder(
+                          itemCount: tempDurations.length,
+                          itemBuilder: (context, index) {
+                            final duration = tempDurations[index];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: Colors.deepPurple.withOpacity(0.1),
+                                  child: Text(
+                                    '$duration',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                title: Text('$duration days'),
+                                trailing: tempDurations.length > 1
+                                    ? IconButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            tempDurations.removeAt(index);
+                                          });
+                                        },
+                                        icon: const Icon(Icons.delete),
+                                        color: Colors.red,
+                                        tooltip: 'Delete',
+                                      )
+                                    : const Icon(Icons.lock_outline, color: Colors.grey),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -218,16 +245,78 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: () {
+              onPressed: () async {
+                await DurationService.saveDurations(tempDurations);
                 Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Duration options saved')),
-                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Duration options saved successfully!')),
+                  );
+                }
               },
               child: const Text('Save'),
             ),
           ],
         ),
+      ),
+    );
+  }
+  
+  void _showAddDurationDialog(BuildContext context, List<int> durations, StateSetter setState) {
+    final durationController = TextEditingController();
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add Duration'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: durationController,
+              decoration: const InputDecoration(
+                labelText: 'Duration (days)',
+                hintText: 'e.g., 180, 365',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Add custom subscription duration in days',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              final durationText = durationController.text.trim();
+              if (durationText.isNotEmpty) {
+                final duration = int.tryParse(durationText);
+                if (duration != null && duration > 0 && !durations.contains(duration)) {
+                  setState(() {
+                    durations.add(duration);
+                    durations.sort();
+                  });
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('$duration days added successfully')),
+                  );
+                } else if (durations.contains(duration)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('$duration days already exists')),
+                  );
+                }
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
       ),
     );
   }
@@ -407,60 +496,140 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
 
   void _showAbout(BuildContext context) {
-    showAboutDialog(
+    showDialog(
       context: context,
-      applicationName: 'Account Manager',
-      applicationVersion: '1.0.0',
-      applicationLegalese: '© 2024 Account Manager. All rights reserved.',
-      children: [
-        const Text('A comprehensive business account management application for tracking subscriptions, customers, and financial records.'),
-      ],
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.deepPurple.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.account_balance_wallet,
+                color: Colors.deepPurple,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text('Account Manager'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Version 1.0.0',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.deepPurple,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'A comprehensive Flutter-based business management solution for:',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 8),
+            const Text('• Subscription account management'),
+            const Text('• Customer tracking with smart notes'),
+            const Text('• Financial reporting & analytics'),
+            const Text('• Real-time cloud synchronization'),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey[300]!),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '🏗️ Built with Modern Technology',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Flutter 3.1+ • Dart • Supabase\nRiverpod • Hive • Clean Architecture',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '© 2024 • Built for professional business management',
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey[600],
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
     );
   }
 
   void _showPlatformManagement(BuildContext context) {
-    // Use persistent storage - copy the list to avoid direct modification
-    List<Map<String, String>> platforms = List.from(_persistentPlatforms.map((p) => Map<String, String>.from(p)));
-
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Platform Management'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 400,
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    const Expanded(child: Text('Manage your subscription platforms')),
-                    IconButton(
-                      onPressed: () => _showAddPlatformDialog(context, platforms, setState),
-                      icon: const Icon(Icons.add),
-                      tooltip: 'Add Platform',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.green.withOpacity(0.1),
-                        foregroundColor: Colors.green,
-                      ),
+      builder: (context) => AlertDialog(
+        title: const Text('Platform Management'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 400,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: Text('Manage your subscription platforms')),
+                  IconButton(
+                    onPressed: () => _showAddPlatformDialog(context),
+                    icon: const Icon(Icons.add),
+                    tooltip: 'Add Platform',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.green.withOpacity(0.1),
+                      foregroundColor: Colors.green,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: platforms.isEmpty
-                      ? const Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.apps, size: 64, color: Colors.grey),
-                              SizedBox(height: 16),
-                              Text('No platforms yet'),
-                              Text('Add your first platform to get started'),
-                            ],
-                          ),
-                        )
-                      : ListView.builder(
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: Consumer(
+                  builder: (context, ref, child) {
+                    final platformsAsync = ref.watch(platformNotifierProvider);
+                    
+                    return platformsAsync.when(
+                      data: (platforms) {
+                        if (platforms.isEmpty) {
+                          return const Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.apps, size: 64, color: Colors.grey),
+                                SizedBox(height: 16),
+                                Text('No platforms yet'),
+                                Text('Add your first platform to get started'),
+                              ],
+                            ),
+                          );
+                        }
+                        
+                        return ListView.builder(
                           itemCount: platforms.length,
                           itemBuilder: (context, index) {
                             final platform = platforms[index];
@@ -470,22 +639,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 leading: CircleAvatar(
                                   backgroundColor: Colors.deepPurple.withOpacity(0.1),
                                   child: Text(
-                                    platform['icon'] ?? '📱',
+                                    platform.iconValue ?? '📱',
                                     style: const TextStyle(fontSize: 20),
                                   ),
                                 ),
-                                title: Text(platform['name'] ?? ''),
+                                title: Text(platform.name),
+                                subtitle: platform.description != null 
+                                    ? Text(platform.description!, style: const TextStyle(fontSize: 12))
+                                    : null,
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      onPressed: () => _editPlatform(context, platform, setState),
+                                      onPressed: () => _editPlatform(context, platform),
                                       icon: const Icon(Icons.edit),
                                       iconSize: 20,
                                       tooltip: 'Edit',
                                     ),
                                     IconButton(
-                                      onPressed: () => _deletePlatform(context, platforms, index, setState),
+                                      onPressed: () => _deletePlatformConfirm(context, platform),
                                       icon: const Icon(Icons.delete),
                                       iconSize: 20,
                                       color: Colors.red,
@@ -496,171 +668,391 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               ),
                             );
                           },
+                        );
+                      },
+                      loading: () => const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 16),
+                            Text('Loading platforms...'),
+                          ],
                         ),
+                      ),
+                      error: (error, _) => Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.error, size: 64, color: Colors.red),
+                            const SizedBox(height: 16),
+                            Text('Error loading platforms: $error'),
+                            const SizedBox(height: 16),
+                            ElevatedButton(
+                              onPressed: () => ref.refresh(platformNotifierProvider),
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddPlatformDialog(BuildContext context) {
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final iconController = TextEditingController();
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Add Platform'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Platform Name',
+                  hintText: 'e.g., Netflix, Spotify',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: !isLoading,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Description (Optional)',
+                  hintText: 'e.g., Streaming service',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: !isLoading,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: iconController,
+                decoration: const InputDecoration(
+                  labelText: 'Icon (Emoji)',
+                  hintText: 'e.g., 🎬, 🎵, 📺',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: !isLoading,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Tip: You can use any emoji as an icon',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              if (isLoading) ...[
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 12),
+                    Text('Adding platform and syncing to cloud...'),
+                  ],
                 ),
               ],
-            ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
+              onPressed: isLoading ? null : () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showAddPlatformDialog(BuildContext context, List<Map<String, String>> platforms, StateSetter setState) {
-    final nameController = TextEditingController();
-    final iconController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add Platform'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Platform Name',
-                hintText: 'e.g., Netflix, Spotify',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: iconController,
-              decoration: const InputDecoration(
-                labelText: 'Icon (Emoji)',
-                hintText: 'e.g., 🎬, 🎵, 📺',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Tip: You can use any emoji as an icon',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (nameController.text.isNotEmpty) {
-                final newPlatform = {
-                  'name': nameController.text,
-                  'icon': iconController.text.isNotEmpty ? iconController.text : '📱',
-                  'id': DateTime.now().millisecondsSinceEpoch.toString(),
-                };
-                setState(() {
-                  platforms.add(newPlatform);
-                  _persistentPlatforms.add(newPlatform);
-                });
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${nameController.text} added successfully')),
-                );
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _editPlatform(BuildContext context, Map<String, String> platform, StateSetter setState) {
-    final nameController = TextEditingController(text: platform['name']);
-    final iconController = TextEditingController(text: platform['icon']);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit Platform'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Platform Name',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: iconController,
-              decoration: const InputDecoration(
-                labelText: 'Icon (Emoji)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (nameController.text.isNotEmpty) {
-                // Find and update in persistent storage
-                final persistentIndex = _persistentPlatforms.indexWhere((p) => p['id'] == platform['id']);
-                if (persistentIndex != -1) {
-                  _persistentPlatforms[persistentIndex]['name'] = nameController.text;
-                  _persistentPlatforms[persistentIndex]['icon'] = iconController.text.isNotEmpty ? iconController.text : '📱';
+            TextButton(
+              onPressed: isLoading ? null : () async {
+                if (nameController.text.trim().isNotEmpty) {
+                  setState(() => isLoading = true);
+                  
+                  try {
+                    final platformNotifier = ref.read(platformNotifierProvider.notifier);
+                    final success = await platformNotifier.addPlatform(
+                      name: nameController.text.trim(),
+                      description: descriptionController.text.trim().isEmpty 
+                          ? null 
+                          : descriptionController.text.trim(),
+                      iconValue: iconController.text.trim().isEmpty 
+                          ? '📱' 
+                          : iconController.text.trim(),
+                      colorHex: '#6A5ACD',
+                    );
+                    
+                    if (success && mounted) {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${nameController.text.trim()} added and synced successfully!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    } else if (mounted) {
+                      setState(() => isLoading = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Failed to add platform'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      setState(() => isLoading = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
                 }
-                
-                setState(() {
-                  platform['name'] = nameController.text;
-                  platform['icon'] = iconController.text.isNotEmpty ? iconController.text : '📱';
-                });
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${nameController.text} updated successfully')),
-                );
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  void _deletePlatform(BuildContext context, List<Map<String, String>> platforms, int index, StateSetter setState) {
-    final platform = platforms[index];
+  void _editPlatform(BuildContext context, PlatformEntity platform) {
+    final nameController = TextEditingController(text: platform.name);
+    final descriptionController = TextEditingController(text: platform.description ?? '');
+    final iconController = TextEditingController(text: platform.iconValue ?? '');
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Edit Platform'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Platform Name',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: !isLoading,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Description (Optional)',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: !isLoading,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: iconController,
+                decoration: const InputDecoration(
+                  labelText: 'Icon (Emoji)',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: !isLoading,
+              ),
+              if (isLoading) ...[
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 12),
+                    Text('Updating platform and syncing to cloud...'),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isLoading ? null : () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: isLoading ? null : () async {
+                if (nameController.text.trim().isNotEmpty) {
+                  setState(() => isLoading = true);
+                  
+                  try {
+                    final updatedPlatform = platform.copyWith(
+                      name: nameController.text.trim(),
+                      description: descriptionController.text.trim().isEmpty 
+                          ? null 
+                          : descriptionController.text.trim(),
+                      iconValue: iconController.text.trim().isEmpty 
+                          ? '📱' 
+                          : iconController.text.trim(),
+                      updatedAt: DateTime.now(),
+                    );
+                    
+                    final platformNotifier = ref.read(platformNotifierProvider.notifier);
+                    final success = await platformNotifier.updatePlatform(updatedPlatform);
+                    
+                    if (success && mounted) {
+                      Navigator.of(context).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${nameController.text.trim()} updated and synced successfully!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    } else if (mounted) {
+                      setState(() => isLoading = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Failed to update platform'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      setState(() => isLoading = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _deletePlatformConfirm(BuildContext context, PlatformEntity platform) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Platform'),
-        content: Text('Are you sure you want to delete ${platform['name']}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Are you sure you want to delete ${platform.name}?'),
+            const SizedBox(height: 8),
+            const Text(
+              'This action cannot be undone and will sync to the cloud immediately.',
+              style: TextStyle(fontSize: 12, color: Colors.orange),
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              // Remove from persistent storage
-              _persistentPlatforms.removeWhere((p) => p['id'] == platform['id']);
-              
-              setState(() {
-                platforms.removeAt(index);
-              });
+            onPressed: () async {
+              // Close the confirmation dialog first
               Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('${platform['name']} deleted successfully')),
+              
+              // Store the context for the loading dialog
+              BuildContext? loadingContext;
+              
+              // Show loading indicator
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (dialogContext) {
+                  loadingContext = dialogContext;
+                  return const AlertDialog(
+                    content: Row(
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(width: 16),
+                        Text('Deleting platform and syncing to cloud...'),
+                      ],
+                    ),
+                  );
+                },
               );
+              
+              try {
+                final platformNotifier = ref.read(platformNotifierProvider.notifier);
+                
+                // Add timeout protection for the deletion operation
+                final success = await Future.any([
+                  platformNotifier.deletePlatform(platform.id),
+                  Future.delayed(const Duration(seconds: 30), () => false),
+                ]);
+                
+                // Close loading dialog using stored context
+                if (loadingContext != null && mounted) {
+                  Navigator.of(loadingContext!).pop();
+                }
+                
+                if (mounted) {
+                  if (success) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('${platform.name} deleted and synced successfully!'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Failed to delete platform or operation timed out'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
+              } catch (e) {
+                // Ensure loading dialog is closed even on exception
+                if (loadingContext != null && mounted) {
+                  try {
+                    Navigator.of(loadingContext!).pop();
+                  } catch (popError) {
+                    print('⚠️ Error closing loading dialog: $popError');
+                  }
+                }
+                
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error deleting platform: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
@@ -669,6 +1061,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
     );
   }
+
 
   void _signOut(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(

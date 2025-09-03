@@ -1,50 +1,44 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'user_entity.dart';
+part of 'customer_note_entity.dart';
 
 // **************************************************************************
 // TypeAdapterGenerator
 // **************************************************************************
 
-class UserEntityAdapter extends TypeAdapter<UserEntity> {
+class CustomerNoteEntityAdapter extends TypeAdapter<CustomerNoteEntity> {
   @override
-  final int typeId = 3;
+  final int typeId = 7;
 
   @override
-  UserEntity read(BinaryReader reader) {
+  CustomerNoteEntity read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    return UserEntity(
+    return CustomerNoteEntity(
       id: fields[0] as String,
-      email: fields[1] as String,
-      name: fields[2] as String?,
-      avatarUrl: fields[3] as String?,
-      emailConfirmed: fields[4] as bool,
-      createdAt: fields[5] as DateTime?,
-      lastSignInAt: fields[6] as DateTime?,
+      customerId: fields[1] as String,
+      noteText: fields[2] as String,
+      createdAt: fields[3] as DateTime,
+      updatedAt: fields[4] as DateTime?,
     );
   }
 
   @override
-  void write(BinaryWriter writer, UserEntity obj) {
+  void write(BinaryWriter writer, CustomerNoteEntity obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(5)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
-      ..write(obj.email)
+      ..write(obj.customerId)
       ..writeByte(2)
-      ..write(obj.name)
+      ..write(obj.noteText)
       ..writeByte(3)
-      ..write(obj.avatarUrl)
-      ..writeByte(4)
-      ..write(obj.emailConfirmed)
-      ..writeByte(5)
       ..write(obj.createdAt)
-      ..writeByte(6)
-      ..write(obj.lastSignInAt);
+      ..writeByte(4)
+      ..write(obj.updatedAt);
   }
 
   @override
@@ -53,7 +47,7 @@ class UserEntityAdapter extends TypeAdapter<UserEntity> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is UserEntityAdapter &&
+      other is CustomerNoteEntityAdapter &&
           runtimeType == other.runtimeType &&
           typeId == other.typeId;
 }

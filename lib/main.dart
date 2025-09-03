@@ -13,6 +13,7 @@ import 'package:account_manager/presentation/pages/customers/customer_list_page.
 import 'package:account_manager/presentation/pages/expenses/expense_list_page.dart';
 import 'package:account_manager/presentation/pages/expenses/expense_form_page.dart';
 import 'package:account_manager/presentation/pages/reports/reports_page.dart';
+import 'package:account_manager/presentation/pages/settings/settings_page.dart';
 import 'package:account_manager/domain/entities/account_entity.dart';
 import 'package:account_manager/domain/entities/customer_entity.dart';
 import 'package:account_manager/domain/entities/expense_entity.dart';
@@ -21,32 +22,57 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:account_manager/core/services/onesignal_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:account_manager/core/services/hive_service.dart';
 import 'package:account_manager/core/constants/app_constants.dart';
 import 'package:account_manager/domain/entities/user_entity.dart'
     as user_entity;
 import 'package:account_manager/domain/entities/platform_entity.dart';
+import 'package:account_manager/domain/entities/customer_note_entity.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Hive
   await Hive.initFlutter();
 
-  // Register Hive Adapters (temporarily disabled until code generation works)
-  // Hive.registerAdapter(AccountTypeAdapter());
-  // Hive.registerAdapter(AccountStatusAdapter());
-  // Hive.registerAdapter(RecordTypeAdapter());
-  Hive.registerAdapter(user_entity.UserEntityAdapter());
-  // Hive.registerAdapter(PlatformEntityAdapter());
-  // Hive.registerAdapter(AccountEntityAdapter());
-  // Hive.registerAdapter(CustomerEntityAdapter());
-  // Hive.registerAdapter(ExpenseEntityAdapter());
-  // Hive.registerAdapter(FinancialRecordEntityAdapter());
+  // Register only the basic enum adapters to get app running
+  try {
+    // Only register enum adapters that don't need .g.dart files
+    Hive.registerAdapter(AccountTypeAdapter());
+    Hive.registerAdapter(AccountStatusAdapter());
+    Hive.registerAdapter(RecordTypeAdapter());
 
-  // Open Hive Boxes (using dynamic boxes for now)
-  await Hive.openBox('accounts');
-  await Hive.openBox('customers');
-  await Hive.openBox('expenses');
-  await Hive.openBox('financialRecords');
+    // Register customer note adapter (we have this .g.dart file)
+    Hive.registerAdapter(CustomerNoteEntityAdapter());
+    
+    // Register platform adapter (we have this .g.dart file)
+    Hive.registerAdapter(PlatformEntityAdapter());
+
+    print('✅ [BOOT] Basic Hive adapters registered successfully');
+  } catch (e) {
+    print('⚠️ [BOOT] Error registering Hive adapters: $e');
+  }
+
+  // Open Hive Boxes with error handling
+  try {
+    await Hive.openBox<CustomerNoteEntity>('customer_notes');
+    await Hive.openBox<PlatformEntity>('platforms');
+    print('✅ [BOOT] Customer notes and platforms Hive boxes opened');
+
+    // Try to open other boxes, but don't fail if they have issues
+    try {
+      await Hive.openBox('accounts');
+      await Hive.openBox('customers');
+      await Hive.openBox('expenses');
+      await Hive.openBox('financialRecords');
+      print('✅ [BOOT] All Hive boxes opened');
+    } catch (e) {
+      print('⚠️ [BOOT] Some Hive boxes failed to open: $e');
+    }
+  } catch (e) {
+    print('❌ [BOOT] Critical Hive error: $e');
+  }
 
   await SupabaseService.initialize(enableLogging: true);
   // Diagnostics: confirm Supabase initialized
@@ -56,47 +82,59 @@ void main() async {
       '${SupabaseService.isInitialized} | '
       'currentUser: ${SupabaseService.currentUser != null}');
 
-  // OneSignal initialization
-  OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
-  OneSignal.initialize(AppConstants.oneSignalAppId);
-  OneSignal.Notifications.requestPermission(true).then((accepted) {
-    print("Accepted permission: $accepted");
-  });
+  // OneSignal initialization (only for mobile platforms)
+  if (!kIsWeb) {
+    try {
+      OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
+      OneSignal.initialize(AppConstants.oneSignalAppId);
+      OneSignal.Notifications.requestPermission(true).then((accepted) {
+        print('Accepted permission: $accepted');
+      });
 
-  final container = ProviderContainer();
-  final oneSignalService = container.read(oneSignalServiceProvider);
-  await oneSignalService.initPlatformState();
+      final container = ProviderContainer();
+      final oneSignalService = container.read(oneSignalServiceProvider);
+      await oneSignalService.initPlatformState();
 
-  // For testing: check for expiring accounts after a short delay
-  Future.delayed(const Duration(seconds: 5), () {
-    oneSignalService.checkForExpiringAccounts();
-  });
+      // For testing: check for unpaid customers after a short delay
+      Future.delayed(const Duration(seconds: 5),
+          oneSignalService.checkUnpaidCustomers);
+    } catch (e) {
+      print('⚠️ [BOOT] OneSignal initialization failed: $e');
+    }
+  } else {
+    print('ℹ️ [BOOT] OneSignal skipped on web platform');
+  }
 
   runApp(const ProviderScope(child: MyApp()));
 }
 
 class _RouteLogger extends NavigatorObserver {
-  void _log(String event, Route<dynamic>? route, Route<dynamic>? previousRoute) {
+  void _log(
+      String event, Route<dynamic>? route, Route<dynamic>? previousRoute) {
     // ignore: avoid_print
-    print('[NAV] $event | to: ${route?.settings.name ?? route?.settings.arguments ?? route} '
-        '| from: ${previousRoute?.settings.name ?? previousRoute}');
+    print('🚦 [NAV] $event');
+    print(
+        '🚦 [NAV] TO: ${route?.settings.name ?? route?.settings.arguments ?? route}');
+    print('🚦 [NAV] FROM: ${previousRoute?.settings.name ?? previousRoute}');
+    print('🚦 [NAV] Route arguments: ${route?.settings.arguments}');
+    print('🚦 [NAV] ==========================================');
   }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _log('didPush', route, previousRoute);
+      _log('PUSH', route, previousRoute);
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _log('didPop', route, previousRoute);
+      _log('POP', route, previousRoute);
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
-      _log('didReplace', newRoute, oldRoute);
+      _log('REPLACE', newRoute, oldRoute);
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _log('didRemove', route, previousRoute);
+      _log('REMOVE', route, previousRoute);
 }
 
 // Global router reference for provider access
@@ -204,6 +242,10 @@ final _router = GoRouter(
       path: '/reports',
       builder: (context, state) => const ReportsPage(),
     ),
+    GoRoute(
+      path: '/settings',
+      builder: (context, state) => const SettingsPage(),
+    ),
   ],
   observers: [
     _RouteLogger(),
@@ -217,7 +259,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // ignore: avoid_print
     print('[BOOT] Building MyApp (MaterialApp.router)');
-    
+
     return MaterialApp.router(
       title: 'Account Manager',
       theme: ThemeData(

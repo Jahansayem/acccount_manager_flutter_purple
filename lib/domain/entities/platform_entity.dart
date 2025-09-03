@@ -1,7 +1,7 @@
 import 'package:account_manager/core/constants/enums.dart';
 import 'package:hive/hive.dart';
 
-// part 'platform_entity.g.dart';
+part 'platform_entity.g.dart';
 
 /// Platform entity representing a service platform in the domain layer
 @HiveType(typeId: 4)
@@ -12,7 +12,7 @@ class PlatformEntity extends HiveObject {
     required this.name,
     this.description,
     required this.iconType,
-    this.iconData,
+    this.iconValue,
     this.colorHex = '#000000',
     this.isActive = true,
     this.createdAt,
@@ -35,9 +35,9 @@ class PlatformEntity extends HiveObject {
   @HiveField(3)
   final IconType iconType;
 
-  /// Icon data based on type (emoji character, image URL, text, or favicon URL)
+  /// Icon value based on type (emoji character, image URL, text, or favicon URL)
   @HiveField(4)
-  final String? iconData;
+  final String? iconValue;
 
   /// Hex color code for the platform theme
   @HiveField(5)
@@ -63,7 +63,7 @@ class PlatformEntity extends HiveObject {
         other.name == name &&
         other.description == description &&
         other.iconType == iconType &&
-        other.iconData == iconData &&
+        other.iconValue == iconValue &&
         other.colorHex == colorHex &&
         other.isActive == isActive &&
         other.createdAt == createdAt &&
@@ -77,7 +77,7 @@ class PlatformEntity extends HiveObject {
       name,
       description,
       iconType,
-      iconData,
+      iconValue,
       colorHex,
       isActive,
       createdAt,
@@ -97,7 +97,7 @@ class PlatformEntity extends HiveObject {
     String? name,
     String? description,
     IconType? iconType,
-    String? iconData,
+    String? iconValue,
     String? colorHex,
     bool? isActive,
     DateTime? createdAt,
@@ -108,7 +108,7 @@ class PlatformEntity extends HiveObject {
       name: name ?? this.name,
       description: description ?? this.description,
       iconType: iconType ?? this.iconType,
-      iconData: iconData ?? this.iconData,
+      iconValue: iconValue ?? this.iconValue,
       colorHex: colorHex ?? this.colorHex,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
@@ -123,7 +123,7 @@ class PlatformEntity extends HiveObject {
       'name': name,
       'description': description,
       'iconType': iconType.name,
-      'iconData': iconData,
+      'iconValue': iconValue,
       'colorHex': colorHex,
       'isActive': isActive,
       'createdAt': createdAt?.toIso8601String(),
@@ -138,7 +138,7 @@ class PlatformEntity extends HiveObject {
       name: json['name'] as String,
       description: json['description'] as String?,
       iconType: IconType.values.firstWhere((e) => e.name == json['iconType']),
-      iconData: json['iconData'] as String?,
+      iconValue: json['iconValue'] as String?,
       colorHex: json['colorHex'] as String? ?? '#000000',
       isActive: json['isActive'] as bool? ?? true,
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt'] as String) : null,

@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 /// Account detail page displaying detailed information about an account
 class AccountDetailPage extends ConsumerWidget {
   /// Creates an account detail page
-  const AccountDetailPage({super.key, required this.accountId});
+  const AccountDetailPage({required this.accountId, super.key});
 
   /// ID of the account to display
   final String accountId;
@@ -42,17 +42,17 @@ class AccountDetailPage extends ConsumerWidget {
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
-                    title: const Text("Delete Account"),
+                    title: const Text('Delete Account'),
                     content: Text(
-                        "Are you sure you want to delete ${account?.email}?"),
+                        'Are you sure you want to delete ${account?.email}?'),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text("Cancel"),
+                        child: const Text('Cancel'),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(true),
-                        child: const Text("Delete"),
+                        child: const Text('Delete'),
                       ),
                     ],
                   ),
@@ -66,14 +66,14 @@ class AccountDetailPage extends ConsumerWidget {
                   }
                 }
               },
-              tooltip: "Delete Account",
+              tooltip: 'Delete Account',
             ),
           ],
         ),
         body: account == null
             ? const Center(child: Text('Account not found'))
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -92,7 +92,7 @@ class AccountDetailPage extends ConsumerWidget {
       ),
       error: (error, stackTrace) => Scaffold(
         appBar: AppBar(title: const Text('Error')),
-        body: Center(child: Text('Error: ${error.toString()}')),
+        body: Center(child: Text('Error: ${error}')),
       ),
     );
   }
@@ -107,14 +107,14 @@ class AccountDetailPage extends ConsumerWidget {
             CircleAvatar(
               radius: 30,
               backgroundColor: Colors.deepPurple.withOpacity(0.1),
-              child: account.platform?.iconData != null
+              child: account.platform?.iconValue != null
                   ? Text(
-                      account.platform!.iconData!,
+                      account.platform!.iconValue!,
                       style: const TextStyle(fontSize: 30),
                     )
                   : Text(
                       account.email[0].toUpperCase(),
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Colors.deepPurple,
                         fontWeight: FontWeight.bold,
                         fontSize: 24,
@@ -176,7 +176,7 @@ class AccountDetailPage extends ConsumerWidget {
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -208,7 +208,7 @@ class AccountDetailPage extends ConsumerWidget {
   Widget _buildInfoRow(
       BuildContext context, IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -326,7 +326,7 @@ class AccountDetailPage extends ConsumerWidget {
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

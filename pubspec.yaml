@@ -30,7 +30,7 @@ dependencies:
   flutter_native_splash: any
 
   # Charts & Analytics
-  fl_chart: any
+  fl_chart: ^0.68.0
   syncfusion_flutter_charts: any
 
   # Utils
@@ -40,6 +40,10 @@ dependencies:
   shared_preferences: any
   json_annotation: any
   logging: any
+  
+  # HTTP Client & Background Tasks
+  dio: any
+  workmanager: any
 
   # Icons
   cupertino_icons: any

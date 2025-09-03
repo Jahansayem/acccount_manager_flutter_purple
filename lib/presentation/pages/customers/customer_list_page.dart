@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:account_manager/presentation/providers/account_provider.dart';
 import 'package:account_manager/domain/entities/customer_entity.dart';
 import 'package:account_manager/core/constants/enums.dart';
+import 'package:account_manager/presentation/pages/customers/customer_notes_page.dart';
+import 'package:account_manager/core/utils/error_handler.dart';
 
 class CustomerListPage extends ConsumerWidget {
   final String accountId;
@@ -12,7 +14,13 @@ class CustomerListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    print('👥 CUSTOMER_LIST: build() called for accountId: $accountId');
+    
     final accountAsync = ref.watch(accountByIdProvider(accountId));
+    final customersAsync = ref.watch(customerNotifierProvider(accountId));
+    
+    print('👥 CUSTOMER_LIST: Account async state: $accountAsync');
+    print('👥 CUSTOMER_LIST: Customers async state: $customersAsync');
 
     return Scaffold(
       appBar: AppBar(
@@ -37,13 +45,20 @@ class CustomerListPage extends ConsumerWidget {
             return const Center(child: Text('Account not found.'));
           }
 
-          // TODO: Replace with actual customer data from provider
-          final customers = _generateDummyCustomers(accountId);
-          final customerCount = customers.length;
-          final maxSlots = account.maxCustomers;
+          return customersAsync.when(
+            data: (customers) {
+              print('👥 CUSTOMER_LIST: DATA state - received ${customers.length} customers');
+              for (int i = 0; i < customers.length; i++) {
+                final customer = customers[i];
+                print('   [$i] ${customer.customerName} - Slot ${customer.slotNumber} - ${customer.customerEmail ?? 'no email'}');
+              }
+              
+              final customerCount = customers.length;
+              final maxSlots = account.maxCustomers;
+              print('👥 CUSTOMER_LIST: Customer count: $customerCount, Max slots: $maxSlots');
 
-          return Column(
-            children: [
+              return Column(
+                children: [
               // Account Info Header
               Container(
                 width: double.infinity,
@@ -117,24 +132,50 @@ class CustomerListPage extends ConsumerWidget {
               // Customer List
               Expanded(
                 child: customers.isEmpty
-                    ? _buildEmptyState(context)
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16.0),
-                        itemCount: customers.length,
-                        itemBuilder: (context, index) {
-                          final customer = customers[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12.0),
-                            child: _buildCustomerCard(context, customer),
-                          );
-                        },
-                      ),
+                    ? (() {
+                        print('👥 CUSTOMER_LIST: Customers list is EMPTY - showing empty state');
+                        return _buildEmptyState(context);
+                      })()
+                    : (() {
+                        print('👥 CUSTOMER_LIST: Customers list has ${customers.length} items - showing ListView');
+                        return ListView.builder(
+                          padding: const EdgeInsets.all(16.0),
+                          itemCount: customers.length,
+                          itemBuilder: (context, index) {
+                            final customer = customers[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12.0),
+                              child: _buildCustomerCard(context, customer, ref),
+                            );
+                          },
+                        );
+                      })()
               ),
             ],
+          );
+            },
+            loading: () {
+              print('⏳ CUSTOMER_LIST: LOADING state - showing loading indicator');
+              return const Center(child: CircularProgressIndicator());
+            },
+            error: (e, stackTrace) {
+              print('❌ CUSTOMER_LIST: ERROR state - $e');
+              print('❌ CUSTOMER_LIST: Stack trace: $stackTrace');
+              return Center(child: Text('Failed to load customers: $e'));
+            },
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text('Error: $error')),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          await context.push('/customers/create', extra: accountId);
+          ref.read(customerNotifierProvider(accountId).notifier).refresh();
+        },
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+        child: const Icon(Icons.person_add),
       ),
     );
   }
@@ -171,7 +212,7 @@ class CustomerListPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildCustomerCard(BuildContext context, CustomerEntity customer) {
+  Widget _buildCustomerCard(BuildContext context, CustomerEntity customer, WidgetRef ref) {
     final theme = Theme.of(context);
     final isExpired = customer.isExpired;
     final isExpiringSoon = customer.isExpiringSoon;
@@ -196,11 +237,14 @@ class CustomerListPage extends ConsumerWidget {
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: InkWell(
+        onTap: () => _navigateToCustomerNotes(context, customer),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             // Customer Header
             Row(
               children: [
@@ -251,6 +295,28 @@ class CustomerListPage extends ConsumerWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                ),
+                
+                // Notes indicator
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.note_add,
+                  size: 20,
+                  color: Colors.grey[600],
+                ),
+                
+                // Delete button
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: () => _showDeleteConfirmation(context, customer, ref),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.error.withOpacity(0.7),
+                  ),
+                  tooltip: 'Delete Customer',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 ),
               ],
             ),
@@ -330,10 +396,104 @@ class CustomerListPage extends ConsumerWidget {
                 ),
               ),
             ],
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  void _navigateToCustomerNotes(BuildContext context, CustomerEntity customer) {
+    print('📝 CUSTOMER_LIST: Navigating to notes for customer: ${customer.customerName}');
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => CustomerNotesPage(customer: customer),
+      ),
+    );
+  }
+
+  /// Show confirmation dialog for deleting a customer
+  Future<void> _showDeleteConfirmation(BuildContext context, CustomerEntity customer, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Customer'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Are you sure you want to delete ${customer.customerName}?'),
+            const SizedBox(height: 8),
+            const Text(
+              'This will permanently remove the customer and all their data. This action cannot be undone.',
+              style: TextStyle(fontSize: 14, color: Colors.orange),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      await _deleteCustomer(context, customer, ref);
+    }
+  }
+
+  /// Delete the customer and handle UI updates
+  Future<void> _deleteCustomer(BuildContext context, CustomerEntity customer, WidgetRef ref) async {
+    try {
+      print('🗑️ CUSTOMER_DELETE: Starting deletion for customer: ${customer.customerName}');
+      
+      // Show loading dialog
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 16),
+              Text('Deleting customer...'),
+            ],
+          ),
+        ),
+      );
+
+      // Delete the customer using the provider
+      await ref.read(customerNotifierProvider(customer.accountId).notifier)
+          .removeCustomer(customer.id, customer.accountId);
+
+      print('✅ CUSTOMER_DELETE: Customer deleted successfully');
+
+      if (context.mounted) {
+        // Close loading dialog
+        Navigator.of(context).pop();
+        
+        // Show success message
+        ErrorHandler.showSuccess(context, '${customer.customerName} deleted successfully');
+      }
+    } catch (e) {
+      print('❌ CUSTOMER_DELETE: Error deleting customer: $e');
+      
+      if (context.mounted) {
+        // Close loading dialog
+        Navigator.of(context).pop();
+        
+        // Show error message
+        ErrorHandler.showError(context, e);
+      }
+    }
   }
 
   Widget _buildEmptyState(BuildContext context) {

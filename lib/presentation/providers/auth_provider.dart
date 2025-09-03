@@ -65,22 +65,26 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserEntity?>> {
 
   void _initializeAuthState() {
     final currentUser = _authRepository.currentUser;
-    // ignore: avoid_print
-    print('[AUTH_INIT] Current user at startup: '
-        '${currentUser != null ? currentUser.email : 'none'}');
-    print('[AUTH_INIT] Setting initial state to: $currentUser');
+    print('🔧 AUTH_NOTIFIER: _initializeAuthState called');
+    print('🔧 AUTH_NOTIFIER: Current user at startup: $currentUser');
+    
     state = AsyncValue.data(currentUser);
+    print('🔧 AUTH_NOTIFIER: Initial state set to: $state');
     
     // Listen to auth state changes
-    print('[AUTH_INIT] Setting up auth state stream listener...');
+    print('🔧 AUTH_NOTIFIER: Setting up auth state stream listener...');
     _authRepository.authStateChanges.listen((user) {
-      print('[AUTH_STREAM] ⚡ Auth state changed to user: ${user?.email ?? 'null'}');
-      print('[AUTH_STREAM] ⚡ User ID: ${user?.id}');
-      print('[AUTH_STREAM] ⚡ Updating AuthNotifier state...');
+      print('🔔 AUTH_NOTIFIER: Auth state stream change detected!');
+      print('🔔 AUTH_NOTIFIER: New user from stream: $user');
+      print('🔔 AUTH_NOTIFIER: User email: ${user?.email ?? 'null'}');
+      print('🔔 AUTH_NOTIFIER: User ID: ${user?.id ?? 'null'}');
+      print('🔔 AUTH_NOTIFIER: Previous state: $state');
+      
       state = AsyncValue.data(user);
-      print('[AUTH_STREAM] ⚡ State updated. New state: $state');
+      print('🔔 AUTH_NOTIFIER: Updated state to: $state');
+      print('🔔 AUTH_NOTIFIER: Stream listener processing complete');
     });
-    print('[AUTH_INIT] Stream listener setup complete');
+    print('🔧 AUTH_NOTIFIER: Stream listener setup complete');
   }
 
   /// Sign up a new user
@@ -108,9 +112,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserEntity?>> {
     required String email,
     required String password,
   }) async {
-    print('🔐 AUTH_NOTIFIER: Starting signIn for email: $email');
+    print('🔐 AUTH_NOTIFIER: signIn method called');
+    print('🔐 AUTH_NOTIFIER: Email: $email');
+    print('🔐 AUTH_NOTIFIER: Setting state to loading...');
+    
     state = const AsyncValue.loading();
-    print('🔐 AUTH_NOTIFIER: State set to loading');
+    print('🔐 AUTH_NOTIFIER: State set to loading: $state');
     
     try {
       print('🔐 AUTH_NOTIFIER: Calling signInUseCase...');
@@ -118,19 +125,21 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserEntity?>> {
         email: email,
         password: password,
       );
-      print('🔐 AUTH_NOTIFIER: SignInUseCase returned user: $user');
+      print('🔐 AUTH_NOTIFIER: signInUseCase returned: $user');
+      print('🔐 AUTH_NOTIFIER: User email: ${user?.email}');
       print('🔐 AUTH_NOTIFIER: User ID: ${user?.id}');
-      print('🔐 AUTH_NOTIFIER: User Email: ${user?.email}');
+      print('🔐 AUTH_NOTIFIER: Setting state to data...');
       
       state = AsyncValue.data(user);
-      print('🔐 AUTH_NOTIFIER: State set to data with user');
-      print('🔐 AUTH_NOTIFIER: Current state after update: $state');
-      print('🔐 AUTH_NOTIFIER: ✅ SignIn method completed successfully');
+      print('🔐 AUTH_NOTIFIER: State set to data: $state');
+      print('🔐 AUTH_NOTIFIER: signIn method completed successfully');
     } catch (error, stackTrace) {
-      print('❌ AUTH_NOTIFIER: SignIn failed with error: $error');
-      print('❌ AUTH_NOTIFIER: StackTrace: $stackTrace');
+      print('❌ AUTH_NOTIFIER: signIn failed with error: $error');
+      print('❌ AUTH_NOTIFIER: Stack trace: $stackTrace');
+      print('❌ AUTH_NOTIFIER: Setting state to error...');
+      
       state = AsyncValue.error(error, stackTrace);
-      print('❌ AUTH_NOTIFIER: State set to error');
+      print('❌ AUTH_NOTIFIER: State set to error: $state');
     }
   }
 

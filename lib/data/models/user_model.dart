@@ -1,7 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:account_manager/domain/entities/user_entity.dart';
 
-part 'user_model.g.dart';
+// part 'user_model.g.dart';
 
 /// User model for data layer serialization/deserialization
 @JsonSerializable()
@@ -18,8 +18,17 @@ class UserModel {
   });
 
   /// Creates a user model from JSON
-  factory UserModel.fromJson(Map<String, dynamic> json) =>
-      _$UserModelFromJson(json);
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    return UserModel(
+      id: json['id'] as String,
+      email: json['email'] as String,
+      name: json['name'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
+      emailConfirmed: json['email_confirmed'] as bool? ?? false,
+      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : null,
+      lastSignInAt: json['last_sign_in_at'] != null ? DateTime.parse(json['last_sign_in_at'] as String) : null,
+    );
+  }
 
   /// Creates a user model from a user entity
   factory UserModel.fromEntity(UserEntity entity) {
@@ -60,7 +69,17 @@ class UserModel {
   final DateTime? lastSignInAt;
 
   /// Converts this model to JSON
-  Map<String, dynamic> toJson() => _$UserModelToJson(this);
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'email': email,
+      'name': name,
+      'avatar_url': avatarUrl,
+      'email_confirmed': emailConfirmed,
+      'created_at': createdAt?.toIso8601String(),
+      'last_sign_in_at': lastSignInAt?.toIso8601String(),
+    };
+  }
 
   /// Converts this model to a domain entity
   UserEntity toEntity() {

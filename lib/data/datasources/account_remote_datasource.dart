@@ -74,6 +74,8 @@ class SupabaseAccountRemoteDataSource implements AccountRemoteDataSource {
   @override
   Future<List<AccountModel>> getAccounts() async {
     try {
+      // Debug: trace current auth context and query
+      print('REMOTE_GET: Fetching accounts for user: ${_currentUserId ?? 'null'}');
       if (_currentUserId == null) {
         throw const AccountException('User not authenticated');
       }
@@ -84,10 +86,13 @@ class SupabaseAccountRemoteDataSource implements AccountRemoteDataSource {
           .eq('user_id', _currentUserId!)
           .order('created_at', ascending: false);
 
-      return (response as List)
+      final list = (response as List)
           .map((json) => AccountModel.fromJson(json as Map<String, dynamic>))
           .toList();
+      print('REMOTE_GET: Retrieved ${list.length} accounts from Supabase');
+      return list;
     } catch (e) {
+      print('REMOTE_GET: Error fetching accounts: $e');
       throw AccountException('Failed to get accounts: ${e.toString()}');
     }
   }
@@ -294,41 +299,73 @@ class SupabaseAccountRemoteDataSource implements AccountRemoteDataSource {
 
   @override
   Future<List<CustomerModel>> getCustomersForAccount(String accountId) async {
+    print('🌐 REMOTE_GET_CUSTOMERS: Getting customers for accountId: $accountId');
     try {
       if (_currentUserId == null) {
+        print('❌ REMOTE_GET_CUSTOMERS: User not authenticated!');
         throw const AccountException('User not authenticated');
       }
+      print('🌐 REMOTE_GET_CUSTOMERS: User authenticated: $_currentUserId');
 
+      print('🌐 REMOTE_GET_CUSTOMERS: Querying Supabase customers table...');
       final response = await _client
           .from('customers')
           .select()
           .eq('account_id', accountId)
           .order('slot_number', ascending: true);
 
-      return (response as List)
+      print('🌐 REMOTE_GET_CUSTOMERS: Supabase returned: $response');
+      final customerModels = (response as List)
           .map((json) => CustomerModel.fromJson(json as Map<String, dynamic>))
           .toList();
+      print('✅ REMOTE_GET_CUSTOMERS: Converted to ${customerModels.length} CustomerModel objects');
+      
+      for (var customer in customerModels) {
+        print('   - ${customer.customerName} (ID: ${customer.id}) - Slot ${customer.slotNumber}');
+      }
+      
+      return customerModels;
     } catch (e) {
+      print('❌ REMOTE_GET_CUSTOMERS: Error: $e');
       throw AccountException('Failed to get customers: ${e.toString()}');
     }
   }
 
   @override
   Future<CustomerModel> createCustomer(CustomerModel customer) async {
+    print('🌐 REMOTE_CREATE_CUSTOMER: Starting remote createCustomer...');
+    print('🌐 REMOTE_CREATE_CUSTOMER: Customer: ${customer.customerName}');
+    print('🌐 REMOTE_CREATE_CUSTOMER: Account ID: ${customer.accountId}');
+    print('🌐 REMOTE_CREATE_CUSTOMER: Slot Number: ${customer.slotNumber}');
+    
     try {
+      if (_currentUserId == null) {
+        print('❌ REMOTE_CREATE_CUSTOMER: User not authenticated!');
+        throw const AccountException('User not authenticated');
+      }
+      print('🌐 REMOTE_CREATE_CUSTOMER: User authenticated: $_currentUserId');
+      
       final customerData = customer.toJson();
+      customerData["user_id"] = _currentUserId; // Add user_id for RLS
       customerData["created_at"] = DateTime.now().toIso8601String();
       customerData["updated_at"] = DateTime.now().toIso8601String();
       customerData.remove("id"); // Let Supabase generate the ID
+      
+      print('🌐 REMOTE_CREATE_CUSTOMER: Customer data to insert: $customerData');
 
+      print('🌐 REMOTE_CREATE_CUSTOMER: Inserting into Supabase customers table...');
       final response = await _client
           .from("customers")
           .insert(customerData)
           .select()
           .single();
 
-      return CustomerModel.fromJson(response as Map<String, dynamic>);
+      print('✅ REMOTE_CREATE_CUSTOMER: Supabase insert response: $response');
+      final createdCustomer = CustomerModel.fromJson(response as Map<String, dynamic>);
+      print('✅ REMOTE_CREATE_CUSTOMER: Created customer with ID: ${createdCustomer.id}');
+      return createdCustomer;
     } catch (e) {
+      print('❌ REMOTE_CREATE_CUSTOMER: Error creating customer: $e');
       throw AccountException("Failed to create customer: ${e.toString()}");
     }
   }
@@ -463,4 +500,3 @@ class SupabaseAccountRemoteDataSource implements AccountRemoteDataSource {
             .toList());
   }
 }
-

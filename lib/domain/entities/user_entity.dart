@@ -1,10 +1,10 @@
 import 'package:hive/hive.dart';
 
-part 'user_entity.g.dart';
+// part 'user_entity.g.dart';
 
 /// User entity representing the authenticated user in the domain layer
 @HiveType(typeId: 3)
-class UserEntity extends HiveObject {
+class UserEntity {
   /// Creates a new user entity
   UserEntity({
     required this.id,

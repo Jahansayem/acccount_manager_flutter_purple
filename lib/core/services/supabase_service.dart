@@ -27,6 +27,9 @@ class SupabaseService {
   }
   
   static void _setupLogging() {
+    // Enable hierarchical logging
+    hierarchicalLoggingEnabled = true;
+    
     // Initialize Supabase global logger
     _logger = Logger('supabase');
     _logger!.level = Level.ALL;

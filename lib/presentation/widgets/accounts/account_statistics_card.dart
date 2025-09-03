@@ -9,7 +9,7 @@ class AccountStatisticsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final statisticsAsync = ref.watch(accountStatisticsProvider);
+    final statisticsAsync = ref.watch(calculatedAccountStatisticsProvider);
 
     return Container(
       margin: const EdgeInsets.all(16),

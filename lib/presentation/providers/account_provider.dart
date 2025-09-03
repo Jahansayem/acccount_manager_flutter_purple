@@ -9,6 +9,7 @@ import 'package:account_manager/domain/usecases/create_account_usecase.dart';
 import 'package:account_manager/domain/usecases/get_accounts_usecase.dart';
 import 'package:account_manager/core/constants/enums.dart';
 import 'package:account_manager/core/providers/providers.dart';
+import 'package:account_manager/core/services/onesignal_service.dart';
 
 /// Provider for account remote data source
 final accountRemoteDataSourceProvider =
@@ -96,6 +97,73 @@ final availableSlotsProvider =
   return repository.getAvailableSlots(accountId);
 });
 
+/// Provider for calculated total amount from customers
+final calculatedTotalAmountProvider =
+    FutureProvider.family<double, String>((ref, accountId) async {
+  final customers = await ref.watch(customersForAccountProvider(accountId).future);
+  return customers.fold<double>(0.0, (sum, customer) => sum + customer.amountPaid);
+});
+
+/// Provider for account statistics with calculated totals
+final calculatedAccountStatisticsProvider = FutureProvider<AccountStatistics>((ref) async {
+  // Get accounts first  
+  final accountsAsync = ref.watch(accountNotifierProvider);
+  final accounts = await accountsAsync.when(
+    data: (data) async => data,
+    loading: () async => <AccountEntity>[],
+    error: (_, __) async => <AccountEntity>[],
+  );
+  
+  int totalAccounts = accounts.length;
+  int privateAccounts = 0;
+  int sharedAccounts = 0;
+  int activeAccounts = 0;
+  int expiredAccounts = 0;
+  int expiringSoonAccounts = 0;
+  double totalValue = 0;
+  
+  // Calculate statistics and gather all calculated totals
+  for (final account in accounts) {
+    // Count account types
+    if (account.accountType == AccountType.private) {
+      privateAccounts++;
+    } else {
+      sharedAccounts++;
+    }
+    
+    // Count status
+    if (account.status == AccountStatus.active) {
+      activeAccounts++;
+    }
+    
+    // Count expiry status
+    if (account.isExpired) {
+      expiredAccounts++;
+    } else if (account.isExpiringSoon) {
+      expiringSoonAccounts++;
+    }
+    
+    // Get calculated total for this account
+    try {
+      final calculatedTotal = await ref.read(calculatedTotalAmountProvider(account.id).future);
+      totalValue += calculatedTotal;
+    } catch (e) {
+      // Fallback to stored total if calculation fails
+      totalValue += account.totalAmount;
+    }
+  }
+  
+  return AccountStatistics(
+    totalAccounts: totalAccounts,
+    privateAccounts: privateAccounts,
+    sharedAccounts: sharedAccounts,
+    activeAccounts: activeAccounts,
+    expiredAccounts: expiredAccounts,
+    expiringSoonAccounts: expiringSoonAccounts,
+    totalValue: totalValue,
+  );
+});
+
 /// Account management notifier for handling account operations
 class AccountNotifier extends StateNotifier<AsyncValue<List<AccountEntity>>> {
   /// Creates an account notifier
@@ -109,6 +177,7 @@ class AccountNotifier extends StateNotifier<AsyncValue<List<AccountEntity>>> {
   CreateAccountUseCase get _createUseCase =>
       _ref.read(createAccountUseCaseProvider);
   GetAccountsUseCase get _getUseCase => _ref.read(getAccountsUseCaseProvider);
+  OneSignalService get _oneSignalService => _ref.read(oneSignalServiceProvider);
 
   Future<void> _loadAccounts() async {
     print('📱 LOAD_ACCOUNTS: Starting to load accounts...');
@@ -163,12 +232,28 @@ class AccountNotifier extends StateNotifier<AsyncValue<List<AccountEntity>>> {
       print('✅ CREATE_ACCOUNT: Account created successfully with ID: ${createdAccount.id}');
       print('✅ CREATE_ACCOUNT: Account details: ${createdAccount.toJson()}');
 
+      // Send push notification for new account creation
+      print('🔔 CREATE_ACCOUNT: Sending new account notification...');
+      try {
+        await _oneSignalService.notifyNewAccountCreated(createdAccount);
+        print('✅ CREATE_ACCOUNT: New account notification sent successfully');
+      } catch (notificationError) {
+        print('⚠️ CREATE_ACCOUNT: Failed to send notification: $notificationError');
+        // Don't fail the whole operation if notification fails
+      }
+
       // Reload accounts after creation
       print('🔄 CREATE_ACCOUNT: Reloading accounts list...');
       
-      // Force state to loading before reloading
+      // Force state to loading before reloading (after optimistic update)
+      // Optimistic update: add new account to state for immediate UI feedback
+      final existing = state.value ?? const <AccountEntity>[];
+      final next = [...existing, createdAccount];
+      print('CREATE_ACCOUNT: Optimistic state update -> ' + next.length.toString() + ' items');
+      state = AsyncValue.data(next);
+
+      // Now reload accounts from repository to ensure consistency
       state = const AsyncValue.loading();
-      
       await _loadAccounts();
       
       print('✅ CREATE_ACCOUNT: Accounts reloaded. Current state has ${state.value?.length ?? 0} accounts');
@@ -180,6 +265,7 @@ class AccountNotifier extends StateNotifier<AsyncValue<List<AccountEntity>>> {
       });
       
       // Force UI rebuild by invalidating the provider
+      print('CREATE_ACCOUNT: Invalidating provider to trigger rebuild');
       _ref.invalidateSelf();
     } catch (error, stackTrace) {
       print('❌ CREATE_ACCOUNT: Error during creation: $error');
@@ -277,22 +363,60 @@ class CustomerNotifier extends StateNotifier<AsyncValue<List<CustomerEntity>>> {
   final String _accountId;
 
   AccountRepository get _repository => _ref.read(accountRepositoryProvider);
+  OneSignalService get _oneSignalService => _ref.read(oneSignalServiceProvider);
 
   Future<void> _loadCustomers() async {
+    print('👥 CUSTOMER_NOTIFIER: _loadCustomers called for accountId: $_accountId');
     try {
+      print('👥 CUSTOMER_NOTIFIER: Calling repository.getCustomersForAccount...');
       final customers = await _repository.getCustomersForAccount(_accountId);
+      print('👥 CUSTOMER_NOTIFIER: Repository returned ${customers.length} customers');
+      
+      for (int i = 0; i < customers.length; i++) {
+        final customer = customers[i];
+        print('   [$i] ${customer.customerName} (ID: ${customer.id}) - Slot ${customer.slotNumber}');
+      }
+      
       state = AsyncValue.data(customers);
+      print('✅ CUSTOMER_NOTIFIER: State updated with ${customers.length} customers');
     } catch (error, stackTrace) {
+      print('❌ CUSTOMER_NOTIFIER: Error loading customers: $error');
+      print('❌ CUSTOMER_NOTIFIER: Stack trace: $stackTrace');
       state = AsyncValue.error(error, stackTrace);
     }
   }
 
   /// Add a new customer
   Future<void> addCustomer(CustomerEntity customer) async {
+    print('🔨 CUSTOMER_NOTIFIER: addCustomer called');
+    print('🔨 CUSTOMER_NOTIFIER: Customer data: ${customer.customerName} - Account: ${customer.accountId} - Slot: ${customer.slotNumber}');
+    
     try {
+      print('🔨 CUSTOMER_NOTIFIER: Calling repository.createCustomer...');
       await _repository.createCustomer(customer);
+      print('✅ CUSTOMER_NOTIFIER: Repository createCustomer completed successfully');
+      
+      // Send push notification for new customer addition
+      print('🔔 CUSTOMER_NOTIFIER: Sending new customer notification...');
+      try {
+        final account = await _repository.getAccountById(customer.accountId);
+        if (account != null) {
+          await _oneSignalService.notifyNewCustomerAdded(customer, account);
+          print('✅ CUSTOMER_NOTIFIER: New customer notification sent successfully');
+        } else {
+          print('⚠️ CUSTOMER_NOTIFIER: Could not find account for notification');
+        }
+      } catch (notificationError) {
+        print('⚠️ CUSTOMER_NOTIFIER: Failed to send notification: $notificationError');
+        // Don't fail the whole operation if notification fails
+      }
+      
+      print('🔄 CUSTOMER_NOTIFIER: Reloading customers after creation...');
       await _loadCustomers();
+      print('✅ CUSTOMER_NOTIFIER: Customer reload completed');
     } catch (error, stackTrace) {
+      print('❌ CUSTOMER_NOTIFIER: Error adding customer: $error');
+      print('❌ CUSTOMER_NOTIFIER: Stack trace: $stackTrace');
       state = AsyncValue.error(error, stackTrace);
     }
   }
@@ -319,6 +443,7 @@ class CustomerNotifier extends StateNotifier<AsyncValue<List<CustomerEntity>>> {
 
   /// Refresh customers
   Future<void> refresh() async {
+    print('🔄 CUSTOMER_NOTIFIER: Manual refresh requested');
     await _loadCustomers();
   }
 }

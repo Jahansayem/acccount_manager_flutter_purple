@@ -222,3 +222,10 @@ class AccountEntity extends HiveObject {
     );
   }
 }
+
+/// Extension to add calculated total functionality
+extension AccountEntityCalculations on AccountEntity {
+  /// Get calculated total amount from customers (to be used with provider)
+  /// This is just a marker - actual calculation is done in calculatedTotalAmountProvider
+  double get calculatedTotalAmount => totalAmount; // Fallback to stored value
+}

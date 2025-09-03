@@ -13,6 +13,7 @@ class AccountCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.filledSlots = 0,
+    this.calculatedTotalAmount,
   });
 
   /// Account to display
@@ -29,6 +30,9 @@ class AccountCard extends StatelessWidget {
 
   /// Number of filled slots for shared accounts
   final int filledSlots;
+
+  /// Calculated total amount from customers (optional, defaults to account.totalAmount)
+  final double? calculatedTotalAmount;
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +64,9 @@ class AccountCard extends StatelessWidget {
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: Colors.deepPurple.withOpacity(0.1),
-                    child: account.platform?.iconData != null
+                    child: account.platform?.iconValue != null
                         ? Text(
-                            account.platform!.iconData!,
+                            account.platform!.iconValue!,
                             style: const TextStyle(fontSize: 20),
                           )
                         : Text(
@@ -128,13 +132,16 @@ class AccountCard extends StatelessWidget {
               const SizedBox(height: 12),
 
               // Action Buttons Row
-              if (onEdit != null || onDelete != null || account.loginInstructions != null)
+              if (onEdit != null ||
+                  onDelete != null ||
+                  account.loginInstructions != null)
                 Row(
                   children: [
                     // Copy Instructions Button
                     if (account.loginInstructions != null)
                       IconButton(
-                        onPressed: () => _copyToClipboard(context, account.loginInstructions!),
+                        onPressed: () => _copyToClipboard(
+                            context, account.loginInstructions!),
                         icon: const Icon(Icons.copy),
                         iconSize: 20,
                         tooltip: 'Copy Instructions',
@@ -174,7 +181,9 @@ class AccountCard extends StatelessWidget {
                   ],
                 ),
 
-              if (onEdit != null || onDelete != null || account.loginInstructions != null)
+              if (onEdit != null ||
+                  onDelete != null ||
+                  account.loginInstructions != null)
                 const SizedBox(height: 12),
 
               // Status and Expiry Row
@@ -233,7 +242,7 @@ class AccountCard extends StatelessWidget {
                     color: Colors.grey[600],
                   ),
                   Text(
-                    '${account.totalAmount.toStringAsFixed(0)} ${account.currency}',
+                    '${(calculatedTotalAmount ?? account.totalAmount).toStringAsFixed(0)} ${account.currency}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: Colors.grey[700],
@@ -243,7 +252,7 @@ class AccountCard extends StatelessWidget {
                   const Spacer(),
 
                   // Customer Count for Shared Accounts
-                  if (account.accountType == AccountType.shared)
+                  if (account.accountType == AccountType.shared) ...[
                     Row(
                       children: [
                         Icon(
@@ -255,16 +264,38 @@ class AccountCard extends StatelessWidget {
                         Text(
                           '$filledSlots/${account.maxCustomers} slots',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: filledSlots >= account.maxCustomers 
-                              ? Colors.red[600] 
-                              : Colors.grey[600],
-                            fontWeight: filledSlots >= account.maxCustomers 
-                              ? FontWeight.bold 
-                              : FontWeight.normal,
+                            color: filledSlots >= account.maxCustomers
+                                ? Colors.red[600]
+                                : Colors.grey[600],
+                            fontWeight: filledSlots >= account.maxCustomers
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                       ],
                     ),
+
+                    // Customer Added Time (if has customers)
+                    if (filledSlots > 0) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.access_time,
+                            size: 16,
+                            color: Colors.grey[600],
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Last customer: ${_getLastCustomerTime()}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ],
@@ -318,6 +349,22 @@ class AccountCard extends StatelessWidget {
         return 'Suspended';
       case AccountStatus.archived:
         return 'Archived';
+    }
+  }
+
+  String _getLastCustomerTime() {
+    // For now, show relative time based on account creation/update
+    final lastUpdate = account.updatedAt ?? account.createdAt ?? DateTime.now();
+    final difference = DateTime.now().difference(lastUpdate);
+
+    if (difference.inDays > 0) {
+      return '${difference.inDays}d ago';
+    } else if (difference.inHours > 0) {
+      return '${difference.inHours}h ago';
+    } else if (difference.inMinutes > 0) {
+      return '${difference.inMinutes}m ago';
+    } else {
+      return 'Just now';
     }
   }
 

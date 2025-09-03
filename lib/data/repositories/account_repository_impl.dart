@@ -133,26 +133,54 @@ class AccountRepositoryImpl implements AccountRepository {
 
   @override
   Future<List<CustomerEntity>> getCustomersForAccount(String accountId) async {
+    print('👥 REPO_GET_CUSTOMERS: Starting getCustomersForAccount for accountId: $accountId');
     try {
+      print('👥 REPO_GET_CUSTOMERS: Fetching from remote datasource...');
       final remoteCustomers =
           await _remoteDataSource.getCustomersForAccount(accountId);
+      print('👥 REPO_GET_CUSTOMERS: Remote returned ${remoteCustomers.length} customers');
+      
       final customerEntities =
           remoteCustomers.map((model) => model.toEntity()).toList();
+      print('👥 REPO_GET_CUSTOMERS: Converted to ${customerEntities.length} entities');
+      
+      for (var customer in customerEntities) {
+        print('   - ${customer.customerName} (${customer.id}) - Slot ${customer.slotNumber}');
+      }
+      
       await _customerLocalDataSource.saveCustomers(accountId, customerEntities);
+      print('✅ REPO_GET_CUSTOMERS: Saved to local storage and returning entities');
       return customerEntities;
     } catch (e) {
-      return await _customerLocalDataSource.getCustomers(accountId);
+      print('⚠️ REPO_GET_CUSTOMERS: Remote fetch failed: $e');
+      print('👥 REPO_GET_CUSTOMERS: Falling back to local storage...');
+      final localCustomers = await _customerLocalDataSource.getCustomers(accountId);
+      print('👥 REPO_GET_CUSTOMERS: Local storage returned ${localCustomers.length} customers');
+      return localCustomers;
     }
   }
 
   @override
   Future<void> createCustomer(CustomerEntity customer) async {
+    print('🏪 REPO_CREATE_CUSTOMER: Starting createCustomer...');
+    print('🏪 REPO_CREATE_CUSTOMER: Customer: ${customer.customerName} - Account: ${customer.accountId} - Slot: ${customer.slotNumber}');
+    
     final customerModel = CustomerModel.fromEntity(customer);
+    print('🏪 REPO_CREATE_CUSTOMER: Converted to model, calling remote datasource...');
+    
     await _remoteDataSource.createCustomer(customerModel);
+    print('✅ REPO_CREATE_CUSTOMER: Remote creation successful!');
+    
+    // After creating remotely, save to local
+    print('🏪 REPO_CREATE_CUSTOMER: Saving to local storage...');
+    final currentLocalCustomers = await _customerLocalDataSource.getCustomers(customer.accountId);
+    print('🏪 REPO_CREATE_CUSTOMER: Current local customers: ${currentLocalCustomers.length}');
+    
     await _customerLocalDataSource.saveCustomers(customer.accountId, [
-      ...await _customerLocalDataSource.getCustomers(customer.accountId),
+      ...currentLocalCustomers,
       customer
     ]);
+    print('✅ REPO_CREATE_CUSTOMER: Saved to local storage successfully');
   }
 
   @override

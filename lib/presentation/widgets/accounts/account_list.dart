@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:account_manager/domain/entities/account_entity.dart';
 import 'package:account_manager/presentation/widgets/accounts/account_card.dart';
+import 'package:account_manager/presentation/providers/account_provider.dart';
 
 /// Widget displaying a list of accounts
-class AccountList extends StatelessWidget {
+class AccountList extends ConsumerWidget {
   /// Creates an account list
   const AccountList({
     super.key,
@@ -30,7 +32,7 @@ class AccountList extends StatelessWidget {
   final int Function(AccountEntity account)? getFilledSlots;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return RefreshIndicator(
       onRefresh: () async {
         // Refresh will be handled by the parent widget
@@ -40,6 +42,8 @@ class AccountList extends StatelessWidget {
         itemCount: accounts.length,
         itemBuilder: (context, index) {
           final account = accounts[index];
+          final calculatedTotalAsync = ref.watch(calculatedTotalAmountProvider(account.id));
+          
           return Padding(
             padding: const EdgeInsets.only(bottom: 12.0),
             child: AccountCard(
@@ -48,6 +52,9 @@ class AccountList extends StatelessWidget {
               onEdit: onAccountEdit != null ? () => onAccountEdit!(account) : null,
               onDelete: onAccountDelete != null ? () => onAccountDelete!(account) : null,
               filledSlots: getFilledSlots?.call(account) ?? 0,
+              calculatedTotalAmount: calculatedTotalAsync.whenOrNull(
+                data: (total) => total,
+              ),
             ),
           );
         },

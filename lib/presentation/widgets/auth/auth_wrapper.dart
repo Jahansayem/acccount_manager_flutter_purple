@@ -13,17 +13,14 @@ class AuthWrapper extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authNotifierProvider);
     
-    print('🔐 AUTH_WRAPPER: Building with auth state: $authState');
-    print('🔐 AUTH_WRAPPER: Auth state type: ${authState.runtimeType}');
-    authState.whenOrNull(
-      data: (user) => print('🔐 AUTH_WRAPPER: Data state user: ${user?.email ?? 'null'}'),
-      loading: () => print('🔐 AUTH_WRAPPER: Loading state detected'),
-      error: (error, stackTrace) => print('🔐 AUTH_WRAPPER: Error state: $error'),
-    );
+    print('🔒 AUTH_WRAPPER: Building AuthWrapper');
+    print('🔒 AUTH_WRAPPER: Auth state: $authState');
+    print('🔒 AUTH_WRAPPER: Auth state type: ${authState.runtimeType}');
+    print('🔒 AUTH_WRAPPER: Current route: ${GoRouter.of(context).routeInformationProvider.value.uri}');
     
     return authState.when(
       loading: () {
-        print('⏳ AUTH_WRAPPER: Loading state - showing splash');
+        print('⏳ AUTH_WRAPPER: LOADING state - showing loading screen');
         return const Scaffold(
           body: Center(
             child: Column(
@@ -38,16 +35,22 @@ class AuthWrapper extends ConsumerWidget {
         );
       },
       error: (error, stackTrace) {
-        print('❌ AUTH_WRAPPER: Error state - $error');
+        print('❌ AUTH_WRAPPER: ERROR state - $error');
+        print('❌ AUTH_WRAPPER: Showing LoginPage due to auth error');
         return const LoginPage();
       },
       data: (user) {
-        print('✅ AUTH_WRAPPER: Data state - User: $user');
+        print('📊 AUTH_WRAPPER: DATA state');
+        print('📊 AUTH_WRAPPER: User: $user');
+        print('📊 AUTH_WRAPPER: User is null: ${user == null}');
+        
         if (user != null) {
-          print('✅ AUTH_WRAPPER: User authenticated, showing main navigation');
+          print('✅ AUTH_WRAPPER: User authenticated - showing MainNavigation');
+          print('✅ AUTH_WRAPPER: User ID: ${user.id}');
+          print('✅ AUTH_WRAPPER: User email: ${user.email}');
           return const MainNavigation();
         } else {
-          print('⚠️ AUTH_WRAPPER: No user, showing login page');
+          print('🔄 AUTH_WRAPPER: No user - showing LoginPage');
           return const LoginPage();
         }
       },
